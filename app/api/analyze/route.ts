@@ -16,38 +16,29 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Convert file to buffer
     const arrayBuffer = await audioFile.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Analyze with Hume AI
     const result = await analyzeVoice(buffer);
 
-    // Extract top emotions for database storage
-    const topEmotions = result.emotions.slice(0, 10);
     const getEmotionScore = (name: string) => {
-      const emotion = topEmotions.find(e => 
+      const emotion = result.emotions.find(e => 
         e.name.toLowerCase().includes(name.toLowerCase())
       );
       return emotion ? emotion.score : null;
     };
 
-    // Save to database
     const assessment = await saveAssessment({
       sessionId,
       audioDurationSeconds: duration,
-      distress: getEmotionScore('distress'),
-      anxiety: getEmotionScore('anxiety'),
-      fear: getEmotionScore('fear'),
-      tension: getEmotionScore('tension'),
-      calmness: getEmotionScore('calmness'),
-      contentment: getEmotionScore('contentment'),
-      tiredness: getEmotionScore('tiredness'),
-      excitement: getEmotionScore('excitement'),
       stressScore: result.stressScore,
       calmScore: result.calmScore,
       energyLevel: result.energyLevel,
       rawEmotions: JSON.stringify(result.emotions),
+      distress: getEmotionScore('distress'),
+      anxiety: getEmotionScore('anxiety'),
+      fear: getEmotionScore('fear'),
+      tension: getEmotionScore('tension'),
     });
 
     return NextResponse.json({
