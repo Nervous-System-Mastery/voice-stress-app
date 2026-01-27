@@ -57,16 +57,50 @@ export async function POST(request: NextRequest) {
       tension: getEmotionScore('tension'),
     });
 
+    // Build stress indicators from emotions
+    const stressIndicators = {
+      highStress: {} as Record<string, number>,
+      lowStress: {} as Record<string, number>,
+      fatigue: {} as Record<string, number>,
+    };
+
+    const highStressNames = ['anxiety', 'distress', 'fear', 'tension', 'stress', 'nervousness'];
+    const lowStressNames = ['calmness', 'contentment', 'relief', 'serenity', 'relaxation'];
+    const fatigueNames = ['tiredness', 'boredom', 'sadness', 'fatigue'];
+
+    for (const emotion of result.emotions) {
+      const name = emotion.name.toLowerCase();
+      if (highStressNames.some(h => name.includes(h))) {
+        stressIndicators.highStress[emotion.name] = emotion.score;
+      }
+      if (lowStressNames.some(l => name.includes(l))) {
+        stressIndicators.lowStress[emotion.name] = emotion.score;
+      }
+      if (fatigueNames.some(f => name.includes(f))) {
+        stressIndicators.fatigue[emotion.name] = emotion.score;
+      }
+    }
+
+    // Generate notes based on analysis
+    const notes: string[] = [];
+    if (result.stressScore < 25) {
+      notes.push('Your voice patterns indicate a calm, relaxed state.');
+    } else if (result.stressScore > 75) {
+      notes.push('Consider taking a few deep breaths to help reduce tension.');
+    }
+
     return NextResponse.json({
       success: true,
       assessment: {
         id: assessment.id,
-        stressScore: result.stressScore,
-        calmScore: result.calmScore,
-        energyLevel: result.energyLevel,
+        stressScore: Math.round(result.stressScore),
         stressLevel: assessment.stressLevel,
-        emotions: result.emotions,
-        timestamp: result.timestamp,
+        topEmotions,
+        stressIndicators,
+        notes,
+        rawProsodyEmotions: Object.fromEntries(result.emotions.map(e => [e.name, e.score])),
+        rawLanguageEmotions: {},
+        audioDurationSeconds: duration,
       },
     });
   } catch (error) {
