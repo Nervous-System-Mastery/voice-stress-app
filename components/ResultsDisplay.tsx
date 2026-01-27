@@ -35,7 +35,7 @@ const stressLevelConfig = {
 }
 
 export function ResultsDisplay({ result, onNewAssessment }: ResultsDisplayProps) {
-  const config = stressLevelConfig[result.stressLevel]
+  const config = stressLevelConfig[result.stressLevel] || stressLevelConfig.neutral
 
   return (
     <div className="w-full max-w-2xl mx-auto space-y-8 animate-fade-in">
