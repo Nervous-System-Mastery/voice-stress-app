@@ -44,7 +44,7 @@ export default function Home() {
         }
 
         const data = await response.json()
-        setResult(data)
+        setResult(data.assessment)
         setState('results')
       } catch (err) {
         console.error('Analysis error:', err)
