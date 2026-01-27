@@ -22,19 +22,35 @@ export async function POST(request: NextRequest) {
     const result = await analyzeVoice(buffer);
 
     const getEmotionScore = (name: string) => {
-      const emotion = result.emotions.find(e => 
+      const emotion = result.emotions.find(e =>
         e.name.toLowerCase().includes(name.toLowerCase())
       );
       return emotion ? emotion.score : null;
     };
 
+    // Determine stress level category based on score
+    const getStressLevel = (score: number): string => {
+      if (score < 25) return 'calm';
+      if (score < 50) return 'neutral';
+      if (score < 75) return 'moderate';
+      return 'elevated';
+    };
+
+    // Get top 5 emotions for storage
+    const topEmotions = result.emotions.slice(0, 5).map(e => ({
+      emotion: e.name,
+      score: e.score,
+    }));
+
     const assessment = await saveAssessment({
       sessionId,
       audioDurationSeconds: duration,
       stressScore: result.stressScore,
-      calmScore: result.calmScore,
-      energyLevel: result.energyLevel,
-      rawEmotions: JSON.stringify(result.emotions),
+      calmness: getEmotionScore('calmness') ?? undefined,
+      tiredness: getEmotionScore('tiredness') ?? undefined,
+      stressLevel: getStressLevel(result.stressScore),
+      rawProsodyEmotions: result.emotions,
+      topEmotions,
       distress: getEmotionScore('distress'),
       anxiety: getEmotionScore('anxiety'),
       fear: getEmotionScore('fear'),
@@ -48,6 +64,7 @@ export async function POST(request: NextRequest) {
         stressScore: result.stressScore,
         calmScore: result.calmScore,
         energyLevel: result.energyLevel,
+        stressLevel: assessment.stressLevel,
         emotions: result.emotions,
         timestamp: result.timestamp,
       },

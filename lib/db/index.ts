@@ -1,5 +1,6 @@
 import { sql } from '@vercel/postgres';
 import { drizzle } from 'drizzle-orm/vercel-postgres';
+import { eq, desc } from 'drizzle-orm';
 import { assessments } from './schema';
 
 export const db = drizzle(sql);
@@ -13,9 +14,13 @@ export async function saveAssessment(data: {
   sessionId: string;
   audioDurationSeconds?: number;
   stressScore?: number;
-  calmScore?: number;
-  energyLevel?: number;
-  rawEmotions?: string;
+  calmness?: number;
+  tiredness?: number;
+  stressLevel?: string;
+  rawProsodyEmotions?: unknown;
+  rawLanguageEmotions?: unknown;
+  topEmotions?: unknown;
+  notes?: unknown;
   distress?: number | null;
   anxiety?: number | null;
   fear?: number | null;
@@ -27,9 +32,13 @@ export async function saveAssessment(data: {
       sessionId: data.sessionId,
       audioDurationSeconds: data.audioDurationSeconds,
       stressScore: data.stressScore,
-      calmScore: data.calmScore,
-      energyLevel: data.energyLevel,
-      rawEmotions: data.rawEmotions,
+      calmness: data.calmness,
+      tiredness: data.tiredness,
+      stressLevel: data.stressLevel,
+      rawProsodyEmotions: data.rawProsodyEmotions,
+      rawLanguageEmotions: data.rawLanguageEmotions,
+      topEmotions: data.topEmotions,
+      notes: data.notes,
       distress: data.distress,
       anxiety: data.anxiety,
       fear: data.fear,
@@ -44,8 +53,8 @@ export async function getAssessmentsBySession(sessionId: string): Promise<Assess
   const results = await db
     .select()
     .from(assessments)
-    .where(sql`${assessments.sessionId} = ${sessionId}`)
-    .orderBy(sql`${assessments.createdAt} DESC`);
+    .where(eq(assessments.sessionId, sessionId))
+    .orderBy(desc(assessments.createdAt));
 
   return results;
 }

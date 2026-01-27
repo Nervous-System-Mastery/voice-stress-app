@@ -15,7 +15,7 @@ export interface VoiceAnalysisResult {
 
 export async function analyzeVoice(audioBuffer: Buffer): Promise<VoiceAnalysisResult> {
   // Create a Blob from the buffer for multipart upload
-  const audioBlob = new Blob([audioBuffer], { type: 'audio/webm' });
+  const audioBlob = new Blob([new Uint8Array(audioBuffer)], { type: 'audio/webm' });
 
   // Create FormData for multipart upload
   const formData = new FormData();
