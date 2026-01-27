@@ -1,184 +1,187 @@
-import { HumeClient } from 'hume'
-import type { AnalysisResult, EmotionScore } from './types'
+const HUME_API_KEY = process.env.HUME_API_KEY!;
 
-// Stress-related emotions to track
-const STRESS_INDICATORS = {
-  highStress: ['Distress', 'Anxiety', 'Fear', 'Stress', 'Tension', 'Pain', 'Horror'],
-  lowStress: ['Calmness', 'Contentment', 'Relief', 'Serenity', 'Satisfaction'],
-  fatigue: ['Tiredness', 'Boredom', 'Sadness'],
+export interface EmotionScore {
+  name: string;
+  score: number;
 }
 
-export async function analyzeVoice(audioBuffer: Buffer): Promise<AnalysisResult> {
-  const apiKey = process.env.HUME_API_KEY
+export interface VoiceAnalysisResult {
+  emotions: EmotionScore[];
+  stressScore: number;
+  calmScore: number;
+  energyLevel: number;
+  timestamp: Date;
+}
 
-  if (!apiKey) {
-    throw new Error('HUME_API_KEY is not configured')
-  }
+export async function analyzeVoice(audioBuffer: Buffer): Promise<VoiceAnalysisResult> {
+  // Create a Blob from the buffer for multipart upload
+  const audioBlob = new Blob([audioBuffer], { type: 'audio/webm' });
 
-  const client = new HumeClient({ apiKey })
-
-  // Convert buffer to blob for the API (use Uint8Array for compatibility)
-  const uint8Array = new Uint8Array(audioBuffer)
-  const blob = new Blob([uint8Array], { type: 'audio/webm' })
-
-  // Start batch job
-  const job = await client.expressionMeasurement.batch.startInferenceJob({
+  // Create FormData for multipart upload
+  const formData = new FormData();
+  formData.append('file', audioBlob, 'audio.webm');
+  formData.append('json', JSON.stringify({
     models: {
       prosody: {},
-      language: {},
     },
-    files: [blob],
-  })
+  }));
 
-  // Poll until complete
-  let status = await client.expressionMeasurement.batch.getJobDetails(job.jobId)
+  // Start the batch job with file upload
+  const response = await fetch('https://api.hume.ai/v0/batch/jobs', {
+    method: 'POST',
+    headers: {
+      'X-Hume-Api-Key': HUME_API_KEY,
+    },
+    body: formData,
+  });
 
-  while (status.state.status === 'QUEUED' || status.state.status === 'IN_PROGRESS') {
-    await new Promise((resolve) => setTimeout(resolve, 1000))
-    status = await client.expressionMeasurement.batch.getJobDetails(job.jobId)
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Hume API error: ${response.status} - ${errorText}`);
   }
 
-  if (status.state.status === 'FAILED') {
-    throw new Error(`Hume analysis failed: ${JSON.stringify(status.state)}`)
-  }
+  const jobData = await response.json();
+  const jobId = jobData.job_id;
 
-  // Get predictions
-  const predictions = await client.expressionMeasurement.batch.getJobPredictions(job.jobId)
+  // Poll for job completion
+  let predictions = null;
+  let attempts = 0;
+  const maxAttempts = 60;
 
-  return processResults(predictions)
-}
+  while (attempts < maxAttempts) {
+    await new Promise(resolve => setTimeout(resolve, 1000));
 
-function processResults(predictions: any): AnalysisResult {
-  const rawProsodyEmotions: Record<string, number[]> = {}
-  const rawLanguageEmotions: Record<string, number[]> = {}
+    const statusResponse = await fetch(`https://api.hume.ai/v0/batch/jobs/${jobId}`, {
+      headers: {
+        'X-Hume-Api-Key': HUME_API_KEY,
+      },
+    });
 
-  // Process each file's predictions
-  for (const filePred of predictions) {
-    if (!filePred.results?.predictions) continue
+    if (!statusResponse.ok) {
+      throw new Error(`Failed to get job status: ${statusResponse.status}`);
+    }
 
-    for (const prediction of filePred.results.predictions) {
-      // Process prosody (voice tone) results
-      if (prediction.models?.prosody?.groupedPredictions) {
-        for (const group of prediction.models.prosody.groupedPredictions) {
-          for (const pred of group.predictions) {
-            for (const emotion of pred.emotions) {
-              if (!rawProsodyEmotions[emotion.name]) {
-                rawProsodyEmotions[emotion.name] = []
-              }
-              rawProsodyEmotions[emotion.name].push(emotion.score)
-            }
-          }
-        }
+    const statusData = await statusResponse.json();
+
+    if (statusData.state.status === 'COMPLETED') {
+      const predictionsResponse = await fetch(`https://api.hume.ai/v0/batch/jobs/${jobId}/predictions`, {
+        headers: {
+          'X-Hume-Api-Key': HUME_API_KEY,
+        },
+      });
+
+      if (!predictionsResponse.ok) {
+        throw new Error(`Failed to get predictions: ${predictionsResponse.status}`);
       }
 
-      // Process language (word content) results
-      if (prediction.models?.language?.groupedPredictions) {
-        for (const group of prediction.models.language.groupedPredictions) {
-          for (const pred of group.predictions) {
-            for (const emotion of pred.emotions) {
-              if (!rawLanguageEmotions[emotion.name]) {
-                rawLanguageEmotions[emotion.name] = []
-              }
-              rawLanguageEmotions[emotion.name].push(emotion.score)
-            }
-          }
-        }
-      }
+      predictions = await predictionsResponse.json();
+      break;
+    } else if (statusData.state.status === 'FAILED') {
+      throw new Error(`Job failed: ${statusData.state.message || 'Unknown error'}`);
     }
+
+    attempts++;
   }
 
-  // Average the scores
-  const avgProsody: Record<string, number> = {}
-  const avgLanguage: Record<string, number> = {}
-
-  for (const [emotion, scores] of Object.entries(rawProsodyEmotions)) {
-    avgProsody[emotion] = scores.reduce((a, b) => a + b, 0) / scores.length
+  if (!predictions) {
+    throw new Error('Job timed out');
   }
 
-  for (const [emotion, scores] of Object.entries(rawLanguageEmotions)) {
-    avgLanguage[emotion] = scores.reduce((a, b) => a + b, 0) / scores.length
-  }
-
-  // Categorize stress indicators
-  const stressIndicators = {
-    highStress: {} as Record<string, number>,
-    lowStress: {} as Record<string, number>,
-    fatigue: {} as Record<string, number>,
-  }
-
-  for (const [emotion, score] of Object.entries(avgProsody)) {
-    if (STRESS_INDICATORS.highStress.includes(emotion)) {
-      stressIndicators.highStress[emotion] = score
-    }
-    if (STRESS_INDICATORS.lowStress.includes(emotion)) {
-      stressIndicators.lowStress[emotion] = score
-    }
-    if (STRESS_INDICATORS.fatigue.includes(emotion)) {
-      stressIndicators.fatigue[emotion] = score
-    }
-  }
-
-  // Calculate composite stress score (0-100)
-  const highStressValues = Object.values(stressIndicators.highStress)
-  const lowStressValues = Object.values(stressIndicators.lowStress)
-
-  const avgHighStress =
-    highStressValues.length > 0
-      ? highStressValues.reduce((a, b) => a + b, 0) / highStressValues.length
-      : 0
-
-  const avgLowStress =
-    lowStressValues.length > 0
-      ? lowStressValues.reduce((a, b) => a + b, 0) / lowStressValues.length
-      : 0
-
-  // Composite: high stress contributes positively, calmness negatively
-  const rawStressScore = avgHighStress * 100 - avgLowStress * 30
-  const stressScore = Math.max(0, Math.min(100, rawStressScore + 30)) // Normalize to 0-100
-
-  // Determine stress level
-  let stressLevel: 'calm' | 'neutral' | 'moderate' | 'elevated'
-  if (stressScore < 25) {
-    stressLevel = 'calm'
-  } else if (stressScore < 45) {
-    stressLevel = 'neutral'
-  } else if (stressScore < 65) {
-    stressLevel = 'moderate'
-  } else {
-    stressLevel = 'elevated'
-  }
-
-  // Get top emotions
-  const sortedEmotions = Object.entries(avgProsody)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 5)
-    .map(([emotion, score]): EmotionScore => ({ emotion, score }))
-
-  // Generate notes
-  const notes: string[] = []
-
-  if (stressLevel === 'elevated') {
-    notes.push('Voice patterns suggest elevated stress levels')
-  } else if (stressLevel === 'moderate') {
-    notes.push('Voice patterns suggest moderate stress')
-  } else if (stressLevel === 'calm') {
-    notes.push('Voice patterns suggest a calm state')
-  } else {
-    notes.push('Voice patterns are relatively neutral')
-  }
-
-  const fatigueValues = Object.values(stressIndicators.fatigue)
-  if (fatigueValues.length > 0 && Math.max(...fatigueValues) > 0.3) {
-    notes.push('Fatigue indicators detected in voice')
-  }
+  const emotions = extractEmotions(predictions);
 
   return {
-    stressScore: Math.round(stressScore),
-    stressLevel,
-    stressIndicators,
-    topEmotions: sortedEmotions,
-    notes,
-    rawProsodyEmotions: avgProsody,
-    rawLanguageEmotions: avgLanguage,
+    emotions,
+    stressScore: calculateStressScore(emotions),
+    calmScore: calculateCalmScore(emotions),
+    energyLevel: calculateEnergyLevel(emotions),
+    timestamp: new Date(),
+  };
+}
+
+function extractEmotions(predictions: any): EmotionScore[] {
+  const emotions: EmotionScore[] = [];
+
+  try {
+    const source = predictions[0]?.results?.predictions?.[0];
+
+    if (source?.models?.prosody?.grouped_predictions?.[0]?.predictions) {
+      const prosodyPredictions = source.models.prosody.grouped_predictions[0].predictions;
+
+      for (const pred of prosodyPredictions) {
+        if (pred.emotions) {
+          for (const emotion of pred.emotions) {
+            const existing = emotions.find(e => e.name === emotion.name);
+            if (existing) {
+              existing.score = (existing.score + emotion.score) / 2;
+            } else {
+              emotions.push({
+                name: emotion.name,
+                score: emotion.score,
+              });
+            }
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.error('Error parsing predictions:', error);
   }
+
+  return emotions.sort((a, b) => b.score - a.score);
+}
+
+function calculateStressScore(emotions: EmotionScore[]): number {
+  const stressIndicators = ['Anxiety', 'Distress', 'Fear', 'Tension', 'Stress', 'Nervousness'];
+  const calmIndicators = ['Calmness', 'Contentment', 'Relief', 'Serenity'];
+
+  let stressSum = 0;
+  let calmSum = 0;
+
+  for (const emotion of emotions) {
+    if (stressIndicators.some(s => emotion.name.toLowerCase().includes(s.toLowerCase()))) {
+      stressSum += emotion.score;
+    }
+    if (calmIndicators.some(c => emotion.name.toLowerCase().includes(c.toLowerCase()))) {
+      calmSum += emotion.score;
+    }
+  }
+
+  const rawScore = (stressSum - calmSum + 1) / 2;
+  return Math.max(0, Math.min(100, rawScore * 100));
+}
+
+function calculateCalmScore(emotions: EmotionScore[]): number {
+  const calmIndicators = ['Calmness', 'Contentment', 'Relief', 'Serenity', 'Relaxation'];
+
+  let sum = 0;
+  let count = 0;
+
+  for (const emotion of emotions) {
+    if (calmIndicators.some(c => emotion.name.toLowerCase().includes(c.toLowerCase()))) {
+      sum += emotion.score;
+      count++;
+    }
+  }
+
+  return count > 0 ? Math.round((sum / count) * 100) : 50;
+}
+
+function calculateEnergyLevel(emotions: EmotionScore[]): number {
+  const highEnergyIndicators = ['Excitement', 'Enthusiasm', 'Joy', 'Surprise', 'Anger'];
+  const lowEnergyIndicators = ['Tiredness', 'Boredom', 'Sadness', 'Fatigue'];
+
+  let highSum = 0;
+  let lowSum = 0;
+
+  for (const emotion of emotions) {
+    if (highEnergyIndicators.some(h => emotion.name.toLowerCase().includes(h.toLowerCase()))) {
+      highSum += emotion.score;
+    }
+    if (lowEnergyIndicators.some(l => emotion.name.toLowerCase().includes(l.toLowerCase()))) {
+      lowSum += emotion.score;
+    }
+  }
+
+  const rawScore = (highSum - lowSum + 1) / 2;
+  return Math.max(0, Math.min(100, rawScore * 100));
 }
