@@ -11,37 +11,29 @@ export type NewAssessment = typeof assessments.$inferInsert;
 
 export async function saveAssessment(data: {
   sessionId: string;
-  audioDurationSeconds: number;
-  distress: number | null;
-  anxiety: number | null;
-  fear: number | null;
-  tension: number | null;
-  calmness: number | null;
-  contentment: number | null;
-  tiredness: number | null;
-  excitement: number | null;
-  stressScore: number;
-  calmScore: number;
-  energyLevel: number;
-  rawEmotions: string;
+  audioDurationSeconds?: number;
+  stressScore?: number;
+  calmScore?: number;
+  energyLevel?: number;
+  rawEmotions?: string;
+  distress?: number | null;
+  anxiety?: number | null;
+  fear?: number | null;
+  tension?: number | null;
 }): Promise<Assessment> {
   const [result] = await db
     .insert(assessments)
     .values({
       sessionId: data.sessionId,
       audioDurationSeconds: data.audioDurationSeconds,
-      distress: data.distress,
-      anxiety: data.anxiety,
-      fear: data.fear,
-      tension: data.tension,
-      calmness: data.calmness,
-      contentment: data.contentment,
-      tiredness: data.tiredness,
-      excitement: data.excitement,
       stressScore: data.stressScore,
       calmScore: data.calmScore,
       energyLevel: data.energyLevel,
       rawEmotions: data.rawEmotions,
+      distress: data.distress,
+      anxiety: data.anxiety,
+      fear: data.fear,
+      tension: data.tension,
     })
     .returning();
 
