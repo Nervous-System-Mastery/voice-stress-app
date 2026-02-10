@@ -9,18 +9,24 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: '#0a0a0f',
-        surface: '#12121a',
-        border: '#1e1e2e',
-        primary: '#64ffda',
-        'primary-dim': '#4fd1c5',
-        accent: '#ff6b6b',
-        muted: '#8892b0',
-        foreground: '#ccd6f6',
+        /* NSM Brand Colors */
+        background: '#FFFFFF',
+        surface: '#FAFAFA',
+        border: '#E5E7EB',
+        primary: '#2537da',
+        'primary-dim': '#1e2cb8',
+        accent: '#FFF176',
+        'accent-soft': '#FFFDE7',
+        muted: '#4B5563',
+        foreground: '#333333',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'SF Mono', 'monospace'],
+        sans: ['Consolas', 'monospace'],
+        mono: ['Consolas', 'monospace'],
+      },
+      borderRadius: {
+        'nsm': '12px',
+        'pill': '9999px',
       },
       animation: {
         'pulse-slow': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',

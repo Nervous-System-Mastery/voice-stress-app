@@ -5,6 +5,12 @@ export interface EmotionScore {
   score: number;
 }
 
+// Simple emotions-only analysis for Executive Presence Assessment
+export async function analyzeVoiceEmotions(audioBuffer: Buffer): Promise<EmotionScore[]> {
+  const result = await analyzeVoice(audioBuffer);
+  return result.emotions;
+}
+
 export interface VoiceAnalysisResult {
   emotions: EmotionScore[];
   stressScore: number;

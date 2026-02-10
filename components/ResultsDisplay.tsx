@@ -193,10 +193,10 @@ export function ResultsDisplay({ result, onNewAssessment }: ResultsDisplayProps)
       <div className="flex justify-center pt-4">
         <button
           onClick={onNewAssessment}
-          className="px-8 py-3 bg-transparent border border-primary text-primary rounded-lg
-                     hover:bg-primary/10 transition-colors font-medium"
+          className="px-8 py-4 bg-primary text-white rounded-full
+                     hover:bg-primary-dim transition-colors font-semibold uppercase tracking-wide shadow-lg shadow-primary/20"
         >
-          New Assessment
+          New Assessment →
         </button>
       </div>
     </div>
