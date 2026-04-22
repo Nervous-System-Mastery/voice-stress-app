@@ -65,32 +65,32 @@ export default function Home() {
       <div className="max-w-2xl mx-auto">
         {/* Header */}
         <header className="text-center mb-12">
-          <h1 className="text-3xl font-semibold text-foreground mb-2">
+          <h1 className="text-3xl font-bold text-foreground mb-3">
             Voice Stress Assessment
           </h1>
-          <p className="text-muted">
-            Analyze stress levels through your voice
+          <p className="text-muted text-lg">
+            Discover how <mark className="bg-accent px-1 rounded">your voice reveals</mark> your nervous system state
           </p>
         </header>
 
         {/* Navigation */}
-        <div className="flex justify-center gap-4 mb-10">
+        <div className="flex justify-center gap-2 mb-10">
           <button
             onClick={() => setShowHistory(false)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${
               !showHistory
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted hover:text-foreground'
+                ? 'bg-primary text-white shadow-md'
+                : 'text-muted hover:text-foreground hover:bg-surface'
             }`}
           >
             Assessment
           </button>
           <button
             onClick={() => setShowHistory(true)}
-            className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
+            className={`px-6 py-2 rounded-full text-sm font-medium transition-all ${
               showHistory
-                ? 'bg-primary/10 text-primary'
-                : 'text-muted hover:text-foreground'
+                ? 'bg-primary text-white shadow-md'
+                : 'text-muted hover:text-foreground hover:bg-surface'
             }`}
           >
             History
@@ -132,8 +132,8 @@ export default function Home() {
         )}
 
         {/* Footer */}
-        <footer className="mt-16 text-center text-xs text-muted/50">
-          Powered by Hume AI Expression Measurement
+        <footer className="mt-16 text-center text-xs text-muted">
+          A <span className="font-semibold">Nervous System Mastery</span> prototype · Powered by Hume AI
         </footer>
       </div>
     </main>

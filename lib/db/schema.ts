@@ -35,3 +35,37 @@ export const assessments = pgTable('assessments', {
 
 export type Assessment = typeof assessments.$inferSelect
 export type NewAssessment = typeof assessments.$inferInsert
+
+// Executive Presence Assessment table
+export const executivePresenceAssessments = pgTable('executive_presence_assessments', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  shareableId: text('shareable_id').unique().notNull(), // Short ID for shareable URL
+  email: text('email'), // Captured after teaser
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+
+  // Recording data (4 prompts) - stores Hume emotion outputs
+  prompt1Emotions: jsonb('prompt1_emotions'),
+  prompt2Emotions: jsonb('prompt2_emotions'),
+  prompt3Emotions: jsonb('prompt3_emotions'),
+  prompt4Emotions: jsonb('prompt4_emotions'),
+
+  // Aggregated emotion scores across all prompts
+  aggregatedEmotions: jsonb('aggregated_emotions'),
+
+  // Classification results
+  archetype: text('archetype'), // commander|sage|spark|anchor|diplomat|visionary
+  archetypeScore: real('archetype_score'), // Confidence 0-1
+  secondaryArchetype: text('secondary_archetype'),
+
+  // Shadow analysis
+  dominantShadow: text('dominant_shadow'), // hyperarousal|hypoarousal|balanced
+  hyperarousalScore: real('hyperarousal_score'),
+  hypoarousalScore: real('hypoarousal_score'),
+
+  // Metadata
+  completedAt: timestamp('completed_at'),
+  emailCapturedAt: timestamp('email_captured_at'),
+})
+
+export type ExecutivePresenceAssessment = typeof executivePresenceAssessments.$inferSelect
+export type NewExecutivePresenceAssessment = typeof executivePresenceAssessments.$inferInsert

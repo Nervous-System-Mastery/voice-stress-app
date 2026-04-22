@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Voice Stress Assessment',
-  description: 'Analyze stress levels through voice using AI',
+  title: 'Voice Stress Assessment | Nervous System Mastery',
+  description: 'Discover how your voice reveals your nervous system state. Analyze stress levels through AI-powered voice analysis.',
 }
 
 export default function RootLayout({
